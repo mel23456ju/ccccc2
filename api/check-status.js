@@ -33,7 +33,7 @@ module.exports = async function handler(req, res) {
     var body = req.body;
     if (body && body.type === 'payment.completed' && body.data && body.data.id) {
       var amt = (body.data.amount || 0) / 100;
-      sendTTEvent('CompletePayment', 'pay_' + body.data.id, amt, 'donation', 'Doacao Coracao Solidario');
+      sendTTEvent('CompletePayment', 'pay_' + body.data.id, amt, 'donation', 'Doacao Instituto Bom Jesus');
     }
     return res.status(200).json({ received: true });
   }

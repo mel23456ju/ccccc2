@@ -1,6 +1,21 @@
 var fetch = require('node-fetch');
 
 var UTMIFY_TOKEN = 'fp3Sm2A3e8nqlFlR9BxM68JqICiUQODCWUrG';
+var FB_PIXEL = '4845119379089862';
+var FB_TOKEN = process.env.FB_TOKEN || '';
+async function sendFBEvent(evName, val, evId) {
+  if (!FB_TOKEN) return;
+  try {
+    await fetch('https://graph.facebook.com/v18.0/' + FB_PIXEL + '/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        data: [{ event_name: evName, event_time: Math.floor(Date.now() / 1000), event_id: evId, action_source: 'website', custom_data: { value: val, currency: 'BRL', content_type: 'product' } }],
+        access_token: FB_TOKEN
+      })
+    });
+  } catch(e) { console.log('FB err:', e.message); }
+}
 async function sendUtmify(orderId, valCents) {
   var body = {
     orderId: orderId,
@@ -31,6 +46,7 @@ module.exports = async function handler(req, res) {
       var cid = body.charge.correlationID || body.charge.identifier || '';
       console.log('Webhook received: ' + cid + ' amt=' + ((body.charge.value || 0) / 100));
       await sendUtmify(cid, body.charge.value || 0);
+      await sendFBEvent('Purchase', (body.charge.value || 0) / 100, 'pay_' + cid);
     }
     return res.status(200).json({ received: true });
   }

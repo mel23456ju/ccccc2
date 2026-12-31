@@ -16,9 +16,9 @@ function sendUtmify(orderId, status, valCents, caso, utms) {
       utm_medium: u.utm_medium || '', utm_content: u.utm_content || '', utm_term: u.utm_term || ''
     },
     commission: { totalPriceInCents: valCents, gatewayFeeInCents: 50, userCommissionInCents: valCents - 50 },
-    products: [{ id: 'doacao_' + (caso || 'pix'), name: 'Doacao PIX', planId: 'pix_ibj', planName: 'Doacao Instituto Bom Jesus', priceInCents: valCents, quantity: 1 }]
+    products: [{ id: 'doacao_' + (caso || 'pix'), name: 'Doacao PIX', planId: 'pix_ibj', planName: 'Doacao Instituto Bom Jesus', priceInCents: valCents, quantity: 1 }],
+    approvedDate: status === 'paid' ? new Date().toISOString() : ''
   };
-  if (status === 'paid') body.approvedDate = new Date().toISOString();
   fetch('https://api.utmify.com.br/api-credentials/orders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-token': UTMIFY_TOKEN },

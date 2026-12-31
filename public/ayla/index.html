@@ -161,10 +161,9 @@ button{cursor:pointer;border:none;background:none;font-family:inherit}
     <div class="w">
       <h1>Uma menina que depende de aparelhos para viver<span>Ajude a proteger a vida da pequena Ayla</span></h1>
       <div class="vsl-wrap" id="vslWrap">
-        <video id="vslVideo" playsinline webkit-playsinline preload="metadata" poster="/ayla/imagens/ayla1.jpg" muted></video>
-        <div class="vsl-ov" id="vslOv" onclick="ativarVsl()">
+        <video id="vslVideo" playsinline webkit-playsinline preload="auto" autoplay muted></video>
+        <div class="vsl-ov hide" id="vslOv" onclick="ativarVsl()">
           <div class="vsl-ov-box">
-            <div>Seu video ja comecou</div>
             <div class="ico">&#128266;</div>
             <div>Clique para ouvir</div>
           </div>
@@ -294,10 +293,16 @@ if(Hls.isSupported()){
     var hls=new Hls();
     hls.loadSource(hlsUrl);
     hls.attachMedia(video);
-    hls.on(Hls.Events.MANIFEST_PARSED,function(){video.play().catch(function(){})});
+    hls.on(Hls.Events.MANIFEST_PARSED,function(){
+      video.muted=true;
+      video.play().then(function(){ overlay.classList.remove('hide'); }).catch(function(){});
+    });
   }else if(video.canPlayType('application/vnd.apple.mpegurl')){
     video.src=hlsUrl;
-    video.addEventListener('loadedmetadata',function(){video.play().catch(function(){})});
+    video.addEventListener('loadedmetadata',function(){
+      video.muted=true;
+      video.play().then(function(){ overlay.classList.remove('hide'); }).catch(function(){});
+    });
   }
 video.addEventListener('timeupdate',function(){
   if(video.duration>0)barFill.style.width=(video.currentTime/video.duration*100)+'%';

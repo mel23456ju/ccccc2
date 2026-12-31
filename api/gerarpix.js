@@ -136,20 +136,12 @@ module.exports = async function handler(req, res) {
       if (params[k]) utms[k] = params[k];
     });
 
-    var utmSrc = (params.utm_source || params.src || '').toLowerCase();
-    var isFb = utmSrc.indexOf('facebook') >= 0 || utmSrc.indexOf('fb') >= 0 || utmSrc.indexOf('meta') >= 0 || utmSrc.indexOf('ig') >= 0 || utmSrc.indexOf('instagram') >= 0;
-    var isTT = utmSrc.indexOf('tiktok') >= 0 || utmSrc.indexOf('tt') >= 0;
-
-    if (isFb || (!isTT && utmSrc)) {
-      await sendUtmify(corrId, 'waiting_payment', amountCents, caso, utms);
-      console.log('Utmify pending fired for: ' + corrId + ' src=' + utmSrc);
-    }
+    await sendUtmify(corrId, 'waiting_payment', amountCents, caso, utms);
+    console.log('Utmify pending fired for: ' + corrId);
 
     var clientIp = (req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || '').split(',')[0].trim();
     var clientUA = req.headers['user-agent'] || '';
-    if (isFb || (!isTT && utmSrc)) {
-      await sendFBEvent('InitiateCheckout', amount, 'checkout_' + corrId, clientIp, clientUA);
-    }
+    await sendFBEvent('InitiateCheckout', amount, 'checkout_' + corrId, clientIp, clientUA);
 
     var artigo = (caso === 'nicolas' || caso === 'felipe' || caso === 'guilherme' || caso === 'kauan') ? 'o ' : (caso === 'ritinha' ? 'o ' : 'a ');
     var valorFmt = amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

@@ -31,11 +31,13 @@ async function sendUtmify(orderId, valCents) {
     products: [{ id: 'doacao_pix', name: 'Doacao PIX', planId: 'pix_ibj', planName: 'Doacao Instituto Bom Jesus', priceInCents: valCents, quantity: 1 }]
   };
   try {
-    await fetch('https://api.utmify.com.br/api-credentials/orders', {
+    var r = await fetch('https://api.utmify.com.br/api-credentials/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-token': UTMIFY_TOKEN },
       body: JSON.stringify(body)
     });
+    var txt = await r.text();
+    console.log('Utmify paid response:', r.status, txt);
   } catch(e) { console.log('Utmify err:', e.message); }
 }
 

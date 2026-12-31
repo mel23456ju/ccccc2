@@ -22,8 +22,9 @@ module.exports = async function(req, res) {
 
     if (p.endsWith('.m3u8')) {
       var text = await resp.text();
-      text = text.replace(/^(kaua[^\n]+\.(?:m3u8|ts))/gm, function(match) {
-        return '/api/vsl-proxy?p=hls/kaua/' + match;
+      var dir = p.replace(/\/[^/]+$/, '');
+      text = text.replace(/^([^\s#][^\n]*\.(?:m3u8|ts))/gm, function(match) {
+        return '/api/vsl-proxy?p=' + dir + '/' + match;
       });
       res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
       res.send(text);

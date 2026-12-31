@@ -39,14 +39,42 @@ async function sendUtmify(orderId, valCents) {
   } catch(e) { console.log('Utmify err:', e.message); }
 }
 
+function getInfo(charge, key) {
+  if (!charge.additionalInfo) return '';
+  for (var i = 0; i < charge.additionalInfo.length; i++) {
+    if (charge.additionalInfo[i].key === key) return charge.additionalInfo[i].value || '';
+  }
+  return '';
+}
+
+function isFacebook(src) {
+  if (!src) return false;
+  var s = src.toLowerCase();
+  return s.indexOf('facebook') >= 0 || s.indexOf('fb') >= 0 || s.indexOf('meta') >= 0 || s.indexOf('ig') >= 0 || s.indexOf('instagram') >= 0;
+}
+
+function isTikTok(src) {
+  if (!src) return false;
+  var s = src.toLowerCase();
+  return s.indexOf('tiktok') >= 0 || s.indexOf('tt') >= 0 || s.indexOf('bytedance') >= 0;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'POST') {
     var body = req.body;
     if (body && body.event === 'OPENPIX:CHARGE_COMPLETED' && body.charge) {
       var cid = body.charge.correlationID || body.charge.identifier || '';
-      console.log('Webhook received: ' + cid + ' amt=' + ((body.charge.value || 0) / 100));
-      await sendUtmify(cid, body.charge.value || 0);
-      await sendFBEvent('Purchase', (body.charge.value || 0) / 100, 'pay_' + cid);
+      var amt = (body.charge.value || 0) / 100;
+      var utmSource = getInfo(body.charge, 'utm_source');
+      console.log('Webhook received: ' + cid + ' amt=' + amt + ' utm_source=' + utmSource);
+
+      if (isFacebook(utmSource) || (!isTikTok(utmSource) && utmSource !== 'unknown')) {
+        await sendUtmify(cid, body.charge.value || 0);
+        await sendFBEvent('Purchase', amt, 'pay_' + cid);
+        console.log('Fired Utmify+FB for: ' + cid);
+      } else {
+        console.log('Skipped Utmify (not Facebook): ' + cid + ' src=' + utmSource);
+      }
     }
     return res.status(200).json({ received: true });
   }

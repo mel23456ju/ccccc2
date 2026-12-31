@@ -106,7 +106,13 @@ module.exports = async function handler(req, res) {
         value: amountCents,
         correlationID: corrId,
         comment: nome,
-        additionalInfo: [{ key: 'Pagador', value: nome }],
+        additionalInfo: [
+          { key: 'Pagador', value: nome },
+          { key: 'ip', value: (req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim() || 'unknown' },
+          { key: 'ua', value: req.headers['user-agent'] || 'unknown' },
+          { key: 'caso', value: caso || 'donation' },
+          { key: 'utm_source', value: req.query.utm_source || req.query.src || 'unknown' }
+        ],
         subaccount: 'b8b65d10-5fcc-40e2-811d-093672e4c5e2',
         callbackUrl: 'https://institutobomjesus.online/api/check-status'
       })
@@ -129,11 +135,21 @@ module.exports = async function handler(req, res) {
     ['utm_source','utm_campaign','utm_medium','utm_content','utm_term','src','sck'].forEach(function(k) {
       if (params[k]) utms[k] = params[k];
     });
-    await sendUtmify(corrId, 'waiting_payment', amountCents, caso, utms);
+
+    var utmSrc = (params.utm_source || params.src || '').toLowerCase();
+    var isFb = utmSrc.indexOf('facebook') >= 0 || utmSrc.indexOf('fb') >= 0 || utmSrc.indexOf('meta') >= 0 || utmSrc.indexOf('ig') >= 0 || utmSrc.indexOf('instagram') >= 0;
+    var isTT = utmSrc.indexOf('tiktok') >= 0 || utmSrc.indexOf('tt') >= 0;
+
+    if (isFb || (!isTT && utmSrc)) {
+      await sendUtmify(corrId, 'waiting_payment', amountCents, caso, utms);
+      console.log('Utmify pending fired for: ' + corrId + ' src=' + utmSrc);
+    }
 
     var clientIp = (req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || '').split(',')[0].trim();
     var clientUA = req.headers['user-agent'] || '';
-    await sendFBEvent('InitiateCheckout', amount, 'checkout_' + corrId, clientIp, clientUA);
+    if (isFb || (!isTT && utmSrc)) {
+      await sendFBEvent('InitiateCheckout', amount, 'checkout_' + corrId, clientIp, clientUA);
+    }
 
     var artigo = (caso === 'nicolas' || caso === 'felipe' || caso === 'guilherme' || caso === 'kauan') ? 'o ' : (caso === 'ritinha' ? 'o ' : 'a ');
     var valorFmt = amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

@@ -2,10 +2,31 @@ var fetch = require('node-fetch');
 
 var TT_PIXEL = 'DC9PMVRC77UF4ENNDMP0';
 var TT_TOKEN = 'e298eee00298492a050a139451e9df25252beb13';
+var UTMIFY_TOKEN = 'fp3Sm2A3e8nqlFlR9BxM68JqICiUQODCWUrG';
 function sendTTEvent(evt, eid, val, cid, cname, ip, ua) {
   fetch('https://business-api.tiktok.com/open_api/v1.3/event/track/', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'Access-Token': TT_TOKEN },
     body: JSON.stringify({ event_source: 'web', event_source_id: TT_PIXEL, data: [{ event: evt, event_time: Math.floor(Date.now() / 1000), event_id: eid, user: { ip: ip, user_agent: ua }, properties: { contents: [{ content_id: cid, content_name: cname }], value: val, currency: 'BRL' } }] })
+  }).catch(function() {});
+}
+function sendUtmify(orderId, status, val, caso, utms) {
+  var body = {
+    orderId: orderId,
+    platform: 'custom',
+    paymentMethod: 'pix',
+    status: status,
+    currency: 'BRL',
+    value: val,
+    createdAt: new Date().toISOString(),
+    customer: { name: 'Doador Anonimo' },
+    trackingParameters: utms || {}
+  };
+  if (caso) body.trackingParameters.src = caso;
+  if (status === 'approved') body.approvedDate = new Date().toISOString();
+  fetch('https://api.utmify.com.br/api-credentials/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-token': UTMIFY_TOKEN },
+    body: JSON.stringify(body)
   }).catch(function() {});
 }
 
@@ -93,6 +114,13 @@ module.exports = async function handler(req, res) {
     var clientIp = (req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     var clientUA = req.headers['user-agent'] || '';
     sendTTEvent('InitiateCheckout', 'checkout_' + chargeId, amount, caso, 'Doacao ' + label, clientIp, clientUA);
+
+    var utms = {};
+    var params = req.query;
+    ['utm_source','utm_campaign','utm_medium','utm_content','utm_term','src','sck'].forEach(function(k) {
+      if (params[k]) utms[k] = params[k];
+    });
+    sendUtmify(corrId, 'waiting_payment', amount, caso, utms);
 
     var artigo = (caso === 'nicolas' || caso === 'felipe' || caso === 'guilherme' || caso === 'kauan') ? 'o ' : (caso === 'ritinha' ? 'o ' : 'a ');
     var valorFmt = amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

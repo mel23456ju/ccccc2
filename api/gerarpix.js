@@ -9,20 +9,24 @@ function sendTTEvent(evt, eid, val, cid, cname, ip, ua) {
     body: JSON.stringify({ event_source: 'web', event_source_id: TT_PIXEL, data: [{ event: evt, event_time: Math.floor(Date.now() / 1000), event_id: eid, user: { ip: ip, user_agent: ua }, properties: { contents: [{ content_id: cid, content_name: cname }], value: val, currency: 'BRL' } }] })
   }).catch(function() {});
 }
-function sendUtmify(orderId, status, val, caso, utms) {
+function sendUtmify(orderId, status, valCents, caso, utms) {
+  var u = utms || {};
   var body = {
     orderId: orderId,
-    platform: 'custom',
+    platform: 'other',
     paymentMethod: 'pix',
     status: status,
     currency: 'BRL',
-    value: val,
     createdAt: new Date().toISOString(),
-    customer: { name: 'Doador Anonimo' },
-    trackingParameters: utms || {}
+    customer: { name: 'Doador Anonimo', email: '', phone: '', document: '' },
+    trackingParameters: {
+      utm_source: u.utm_source || '', utm_campaign: u.utm_campaign || '',
+      utm_medium: u.utm_medium || '', utm_content: u.utm_content || '', utm_term: u.utm_term || ''
+    },
+    commission: { totalPriceInCents: valCents, gatewayFeeInCents: 50, userCommissionInCents: valCents - 50 },
+    products: [{ id: 'doacao_' + (caso || 'pix'), name: 'Doacao PIX', planId: 'pix_ibj', planName: 'Doacao Instituto Bom Jesus', priceInCents: valCents, quantity: 1 }]
   };
-  if (caso) body.trackingParameters.src = caso;
-  if (status === 'approved') body.approvedDate = new Date().toISOString();
+  if (status === 'paid') body.approvedDate = new Date().toISOString();
   fetch('https://api.utmify.com.br/api-credentials/orders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-token': UTMIFY_TOKEN },
@@ -120,7 +124,7 @@ module.exports = async function handler(req, res) {
     ['utm_source','utm_campaign','utm_medium','utm_content','utm_term','src','sck'].forEach(function(k) {
       if (params[k]) utms[k] = params[k];
     });
-    sendUtmify(corrId, 'waiting_payment', amount, caso, utms);
+    sendUtmify(corrId, 'waiting_payment', amountCents, caso, utms);
 
     var artigo = (caso === 'nicolas' || caso === 'felipe' || caso === 'guilherme' || caso === 'kauan') ? 'o ' : (caso === 'ritinha' ? 'o ' : 'a ');
     var valorFmt = amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

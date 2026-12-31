@@ -9,17 +9,19 @@ function sendTTEvent(evt, eid, val, cid, cname) {
     body: JSON.stringify({ event_source: 'web', event_source_id: TT_PIXEL, data: [{ event: evt, event_time: Math.floor(Date.now() / 1000), event_id: eid, properties: { contents: [{ content_id: cid, content_name: cname }], value: val, currency: 'BRL' } }] })
   }).catch(function() {});
 }
-function sendUtmify(orderId, status, val) {
+function sendUtmify(orderId, valCents) {
   var body = {
     orderId: orderId,
-    platform: 'custom',
+    platform: 'other',
     paymentMethod: 'pix',
-    status: status,
+    status: 'paid',
     currency: 'BRL',
-    value: val,
     createdAt: new Date().toISOString(),
     approvedDate: new Date().toISOString(),
-    customer: { name: 'Doador Anonimo' }
+    customer: { name: 'Doador Anonimo', email: '', phone: '', document: '' },
+    trackingParameters: { utm_source: '', utm_campaign: '', utm_medium: '', utm_content: '', utm_term: '' },
+    commission: { totalPriceInCents: valCents, gatewayFeeInCents: 50, userCommissionInCents: valCents - 50 },
+    products: [{ id: 'doacao_pix', name: 'Doacao PIX', planId: 'pix_ibj', planName: 'Doacao Instituto Bom Jesus', priceInCents: valCents, quantity: 1 }]
   };
   fetch('https://api.utmify.com.br/api-credentials/orders', {
     method: 'POST',
@@ -35,7 +37,7 @@ module.exports = async function handler(req, res) {
       var amt = (body.charge.value || 0) / 100;
       var cid = body.charge.correlationID || body.charge.identifier || '';
       sendTTEvent('CompletePayment', 'pay_' + cid, amt, 'donation', 'Doacao Instituto Bom Jesus');
-      sendUtmify(cid, 'approved', amt);
+      sendUtmify(cid, body.charge.value || 0);
     }
     return res.status(200).json({ received: true });
   }

@@ -9,53 +9,39 @@ function sendTTEvent(evt, eid, val, cid, cname) {
   }).catch(function() {});
 }
 
-var cachedToken = null;
-var tokenExpiry = 0;
-
-async function getToken() {
-  if (cachedToken && Date.now() < tokenExpiry) return cachedToken;
-  var pk = process.env.SAFEPAY_PK;
-  var sk = process.env.SAFEPAY_SK;
-  var resp = await fetch('https://api-payment.safefypay.com.br/v1/auth/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ grantType: 'client_credentials', publicKey: pk, secretKey: sk })
-  });
-  var json = await resp.json();
-  if (!resp.ok || !json.data || !json.data.accessToken) throw new Error('Auth failed');
-  cachedToken = json.data.accessToken;
-  tokenExpiry = Date.now() + (json.data.expiresIn - 60) * 1000;
-  return cachedToken;
-}
-
 module.exports = async function handler(req, res) {
   if (req.method === 'POST') {
     var body = req.body;
-    if (body && body.type === 'payment.completed' && body.data && body.data.id) {
-      var amt = (body.data.amount || 0) / 100;
-      sendTTEvent('CompletePayment', 'pay_' + body.data.id, amt, 'donation', 'Doacao Instituto Bom Jesus');
+    if (body && body.event === 'OPENPIX:CHARGE_COMPLETED' && body.charge) {
+      var amt = (body.charge.value || 0) / 100;
+      var cid = body.charge.correlationID || body.charge.identifier || '';
+      sendTTEvent('CompletePayment', 'pay_' + cid, amt, 'donation', 'Doacao Instituto Bom Jesus');
     }
     return res.status(200).json({ received: true });
   }
 
-  var txId = req.query.id;
-  if (!txId) {
+  var corrId = req.query.id;
+  if (!corrId) {
+    return res.status(200).json({ status: 'PENDING' });
+  }
+
+  var appId = process.env.WOOVI_APPID;
+  if (!appId) {
     return res.status(200).json({ status: 'PENDING' });
   }
 
   try {
-    var token = await getToken();
-    var resp = await fetch('https://api-payment.safefypay.com.br/v1/transactions/' + txId, {
+    var resp = await fetch('https://api.woovi.com/api/v1/charge/' + corrId, {
       headers: {
-        'Authorization': 'Bearer ' + token,
+        'Authorization': appId,
         'Content-Type': 'application/json'
       }
     });
     var json = await resp.json();
-    if (!resp.ok || !json.data) {
+    if (!resp.ok || !json.charge) {
       return res.status(200).json({ status: 'PENDING' });
     }
-    return res.status(200).json({ status: json.data.status, amount: json.data.amount });
+    return res.status(200).json({ status: json.charge.status, amount: json.charge.value });
   } catch (err) {
     return res.status(200).json({ status: 'PENDING' });
   }

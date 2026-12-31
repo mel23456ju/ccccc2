@@ -1,7 +1,7 @@
 var fetch = require('node-fetch');
 
 var UTMIFY_TOKEN = 'fp3Sm2A3e8nqlFlR9BxM68JqICiUQODCWUrG';
-function sendUtmify(orderId, status, valCents, caso, utms) {
+async function sendUtmify(orderId, status, valCents, caso, utms) {
   var u = utms || {};
   var body = {
     orderId: orderId,
@@ -19,11 +19,13 @@ function sendUtmify(orderId, status, valCents, caso, utms) {
     products: [{ id: 'doacao_' + (caso || 'pix'), name: 'Doacao PIX', planId: 'pix_ibj', planName: 'Doacao Instituto Bom Jesus', priceInCents: valCents, quantity: 1 }],
     approvedDate: status === 'paid' ? new Date().toISOString() : ''
   };
-  fetch('https://api.utmify.com.br/api-credentials/orders', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-token': UTMIFY_TOKEN },
-    body: JSON.stringify(body)
-  }).catch(function() {});
+  try {
+    await fetch('https://api.utmify.com.br/api-credentials/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-token': UTMIFY_TOKEN },
+      body: JSON.stringify(body)
+    });
+  } catch(e) { console.log('Utmify err:', e.message); }
 }
 
 var CASES = {
@@ -112,7 +114,7 @@ module.exports = async function handler(req, res) {
     ['utm_source','utm_campaign','utm_medium','utm_content','utm_term','src','sck'].forEach(function(k) {
       if (params[k]) utms[k] = params[k];
     });
-    sendUtmify(corrId, 'waiting_payment', amountCents, caso, utms);
+    await sendUtmify(corrId, 'waiting_payment', amountCents, caso, utms);
 
     var artigo = (caso === 'nicolas' || caso === 'felipe' || caso === 'guilherme' || caso === 'kauan') ? 'o ' : (caso === 'ritinha' ? 'o ' : 'a ');
     var valorFmt = amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

@@ -1,7 +1,7 @@
 var fetch = require('node-fetch');
 
 var UTMIFY_TOKEN = 'fp3Sm2A3e8nqlFlR9BxM68JqICiUQODCWUrG';
-function sendUtmify(orderId, valCents) {
+async function sendUtmify(orderId, valCents) {
   var body = {
     orderId: orderId,
     platform: 'other',
@@ -15,11 +15,13 @@ function sendUtmify(orderId, valCents) {
     commission: { totalPriceInCents: valCents, gatewayFeeInCents: 50, userCommissionInCents: valCents - 50 },
     products: [{ id: 'doacao_pix', name: 'Doacao PIX', planId: 'pix_ibj', planName: 'Doacao Instituto Bom Jesus', priceInCents: valCents, quantity: 1 }]
   };
-  fetch('https://api.utmify.com.br/api-credentials/orders', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-api-token': UTMIFY_TOKEN },
-    body: JSON.stringify(body)
-  }).catch(function() {});
+  try {
+    await fetch('https://api.utmify.com.br/api-credentials/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-token': UTMIFY_TOKEN },
+      body: JSON.stringify(body)
+    });
+  } catch(e) { console.log('Utmify err:', e.message); }
 }
 
 module.exports = async function handler(req, res) {
@@ -28,7 +30,7 @@ module.exports = async function handler(req, res) {
     if (body && body.event === 'OPENPIX:CHARGE_COMPLETED' && body.charge) {
       var cid = body.charge.correlationID || body.charge.identifier || '';
       console.log('Webhook received: ' + cid + ' amt=' + ((body.charge.value || 0) / 100));
-      sendUtmify(cid, body.charge.value || 0);
+      await sendUtmify(cid, body.charge.value || 0);
     }
     return res.status(200).json({ received: true });
   }
